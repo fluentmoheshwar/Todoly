@@ -22,6 +22,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\Todoly\Assets\todoly-icon.svg" LogicalName="Todoly.Desktop.todoly-icon.svg" />
+    <EmbeddedResource Include="..\Todoly\Assets\Icon.png" LogicalName="Todoly.Desktop.icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Todoly\Todoly.csproj" />
     <ProjectReference Include="..\Todoly.McpServer\Todoly.McpServer.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

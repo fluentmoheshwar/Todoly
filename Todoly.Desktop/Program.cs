@@ -16,6 +16,7 @@ sealed class Program
     public static void Main(string[] args)
     {
         App.StartWithSystemChanged = DesktopStartupService.SetEnabled;
+        LinuxDesktopIntegration.EnsureInstalled();
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
@@ -27,6 +28,15 @@ sealed class Program
             .WithInterFont()
             .UseReactiveUI(_ => { })
             .LogToTrace();
+
+        if (OperatingSystem.IsLinux())
+        {
+            // GNOME on Wayland matches the dock/top-bar icon by the desktop file id.
+            builder = builder.With(new X11PlatformOptions
+            {
+                WmClass = LinuxDesktopIntegration.WindowClass
+            });
+        }
 
         if (OperatingSystem.IsWindows())
         {
