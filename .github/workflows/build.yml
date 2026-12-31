@@ -1,0 +1,47 @@
+name: "Build"
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runs-on: ubuntu-latest
+          - runs-on: windows-latest
+          - runs-on: macos-latest
+
+    runs-on: ${{ matrix.runs-on }}
+    permissions:
+      actions: read
+      contents: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Build (Linux, x64)
+        if: ${{matrix.runs-on == 'ubuntu-latest'}}
+        run: cd Todoly.Desktop && dotnet build -r linux-x64 && cd Todoly.Cli && dotnet build -r linux-x64
+      - name: Build (Linux, arm64)
+        if: ${{matrix.runs-on == 'ubuntu-latest'}}
+        run: cd Todoly.Desktop && dotnet build -r linux-arm64 && cd Todoly.Cli && dotnet build -r linux-arm64
+      - name: Build (Android, arm64)
+        if: ${{matrix.runs-on == 'ubuntu-latest'}}
+        run: cd Todoly.Android && dotnet build -r net11.0-android
+      - name: Build (Windows, x64)
+        if: ${{matrix.runs-on == 'windows-latest'}}
+        run: cd Todoly.Desktop && dotnet build -r win-x64 && cd Todoly.Cli && dotnet build -r win-x64
+      - name: Build (Windows, arm64)
+        if: ${{matrix.runs-on == 'windows-latest'}}
+        run: cd Todoly.Desktop && dotnet build -r win-arm64 && cd Todoly.Cli && dotnet build -r win-arm64
+      - name: Build (macOS, arm64)
+        if: ${{matrix.runs-on == 'macos-latest'}}
+        run: cd Todoly.Desktop && dotnet build -r osx-arm64 && cd Todoly.Cli && dotnet build -r osx-arm64
