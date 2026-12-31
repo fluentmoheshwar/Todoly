@@ -319,7 +319,16 @@ internal static class SqliteStateRepository
 
     private static void SaveListGroup(SqliteConnection connection, SqliteTransaction transaction, TodoListGroup group)
     {
-        var hash = Hash(new { group.Id, group.Name, group.SortOrder, group.IsCollapsed, CreatedAt = group.CreatedAt.Ticks });
+        var hash = Hash(writer =>
+        {
+            writer.WriteStartObject();
+            writer.WriteString("Id", group.Id);
+            writer.WriteString("Name", group.Name);
+            writer.WriteNumber("SortOrder", group.SortOrder);
+            writer.WriteBoolean("IsCollapsed", group.IsCollapsed);
+            writer.WriteNumber("CreatedAt", group.CreatedAt.Ticks);
+            writer.WriteEndObject();
+        });
         group.UpdatedAtUtc = TrackChange(connection, transaction, "ListGroups", "ListGroup", group.Id, hash);
         using var command = CreateCommand(connection, transaction, """
             INSERT INTO ListGroups(Id, Name, SortOrder, IsCollapsed, CreatedAtTicks, UpdatedAtUtcTicks, ContentHash)
@@ -339,7 +348,19 @@ internal static class SqliteStateRepository
 
     private static void SaveList(SqliteConnection connection, SqliteTransaction transaction, TodoList list)
     {
-        var hash = Hash(new { list.Id, list.Name, list.GroupId, list.SortOrder, list.ColorKey, list.IconKey, list.BackgroundImagePath, CreatedAt = list.CreatedAt.Ticks });
+        var hash = Hash(writer =>
+        {
+            writer.WriteStartObject();
+            writer.WriteString("Id", list.Id);
+            writer.WriteString("Name", list.Name);
+            writer.WriteString("GroupId", list.GroupId);
+            writer.WriteNumber("SortOrder", list.SortOrder);
+            writer.WriteString("ColorKey", list.ColorKey);
+            writer.WriteString("IconKey", list.IconKey);
+            writer.WriteString("BackgroundImagePath", list.BackgroundImagePath);
+            writer.WriteNumber("CreatedAt", list.CreatedAt.Ticks);
+            writer.WriteEndObject();
+        });
         list.UpdatedAtUtc = TrackChange(connection, transaction, "Lists", "List", list.Id, hash);
         using var command = CreateCommand(connection, transaction, """
             INSERT INTO Lists(Id, Name, GroupId, SortOrder, ColorKey, IconKey, BackgroundImagePath, CreatedAtTicks, UpdatedAtUtcTicks, ContentHash)
@@ -362,24 +383,44 @@ internal static class SqliteStateRepository
 
     private static void SaveTask(SqliteConnection connection, SqliteTransaction transaction, TodoTask task)
     {
-        var hash = Hash(new
+        var hash = Hash(writer =>
         {
-            task.Id,
-            task.ListId,
-            task.Title,
-            task.Notes,
-            task.IsCompleted,
-            task.IsImportant,
-            task.IsMyDay,
-            DueDate = task.DueDate?.Ticks,
-            Reminder = task.Reminder?.Ticks,
-            CompletedAt = task.CompletedAt?.Ticks,
-            CreatedAt = task.CreatedAt.Ticks,
-            task.RepeatKey,
-            task.GroupName,
-            task.Priority,
-            Steps = task.Steps.Select(step => new { step.Id, step.Title, step.IsCompleted }),
-            Attachments = task.Attachments.Select(attachment => new { attachment.Id, attachment.FileName, attachment.SizeText })
+            writer.WriteStartObject();
+            writer.WriteString("Id", task.Id);
+            writer.WriteString("ListId", task.ListId);
+            writer.WriteString("Title", task.Title);
+            writer.WriteString("Notes", task.Notes);
+            writer.WriteBoolean("IsCompleted", task.IsCompleted);
+            writer.WriteBoolean("IsImportant", task.IsImportant);
+            writer.WriteBoolean("IsMyDay", task.IsMyDay);
+            WriteNullableNumber(writer, "DueDate", task.DueDate?.Ticks);
+            WriteNullableNumber(writer, "Reminder", task.Reminder?.Ticks);
+            WriteNullableNumber(writer, "CompletedAt", task.CompletedAt?.Ticks);
+            writer.WriteNumber("CreatedAt", task.CreatedAt.Ticks);
+            writer.WriteString("RepeatKey", task.RepeatKey);
+            writer.WriteString("GroupName", task.GroupName);
+            writer.WriteNumber("Priority", (int)task.Priority);
+            writer.WriteStartArray("Steps");
+            foreach (var step in task.Steps)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("Id", step.Id);
+                writer.WriteString("Title", step.Title);
+                writer.WriteBoolean("IsCompleted", step.IsCompleted);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+            writer.WriteStartArray("Attachments");
+            foreach (var attachment in task.Attachments)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("Id", attachment.Id);
+                writer.WriteString("FileName", attachment.FileName);
+                writer.WriteString("SizeText", attachment.SizeText);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+            writer.WriteEndObject();
         });
         task.UpdatedAtUtc = TrackChange(connection, transaction, "Tasks", "Task", task.Id, hash);
         using (var command = CreateCommand(connection, transaction, """
@@ -542,7 +583,21 @@ internal static class SqliteStateRepository
         return command;
     }
 
-    private static string Hash(object value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value))));
+    private static string Hash(Action<Utf8JsonWriter> write)
+    {
+        using var buffer = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(buffer))
+            write(writer);
+        return Convert.ToHexString(SHA256.HashData(buffer.ToArray()));
+    }
+    private static void WriteNullableNumber(Utf8JsonWriter writer, string name, long? value)
+    {
+        if (value.HasValue)
+            writer.WriteNumber(name, value.Value);
+        else
+            writer.WriteNull(name);
+    }
+
     private static long UtcTicks(DateTime value) => value.ToUniversalTime().Ticks;
     private static DateTime UtcDate(long ticks) => new(ticks, DateTimeKind.Utc);
     private static DateTime LocalDate(long ticks) => new DateTime(ticks, DateTimeKind.Utc).ToLocalTime();
