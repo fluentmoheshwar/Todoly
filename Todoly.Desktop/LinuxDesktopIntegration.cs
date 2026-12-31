@@ -46,7 +46,7 @@ internal static class LinuxDesktopIntegration
     private static string? GetDataHome()
     {
         var xdgDataHome = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-        if (!string.IsNullOrWhiteSpace(xdgDataHome))
+        if (!string.IsNullOrWhiteSpace(xdgDataHome) && Path.IsPathFullyQualified(xdgDataHome))
             return xdgDataHome;
 
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -74,7 +74,7 @@ internal static class LinuxDesktopIntegration
         builder.Append("Comment=Offline-first to-do app\n");
         builder.Append("Exec=").Append(QuoteDesktopArgument(executable)).Append('\n');
         // Use an absolute file path so the icon does not depend on the icon theme cache.
-        builder.Append("Icon=").Append(iconPath).Append('\n');
+        builder.Append("Icon=").Append(EscapeStringValue(iconPath)).Append('\n');
         builder.Append("Terminal=false\n");
         builder.Append("Categories=Utility;\n");
         builder.Append("StartupWMClass=").Append(WindowClass).Append('\n');
@@ -84,10 +84,21 @@ internal static class LinuxDesktopIntegration
 
     private static string QuoteDesktopArgument(string argument)
     {
-        return "\"" + argument.Replace("\\", "\\\\", StringComparison.Ordinal)
+        // Literal percent signs would be read as field codes.
+        var value = argument.Replace("%", "%%", StringComparison.Ordinal);
+        var quoted = "\"" + value.Replace("\\", "\\\\", StringComparison.Ordinal)
             .Replace("\"", "\\\"", StringComparison.Ordinal)
             .Replace("$", "\\$", StringComparison.Ordinal)
             .Replace("`", "\\`", StringComparison.Ordinal) + "\"";
+        return EscapeStringValue(quoted);
+    }
+
+    private static string EscapeStringValue(string value)
+    {
+        return value.Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal)
+            .Replace("\t", "\\t", StringComparison.Ordinal)
+            .Replace("\r", "\\r", StringComparison.Ordinal);
     }
 
     private static void WriteIfChanged(string path, string content)
